@@ -18,6 +18,7 @@ class CaseCategory:
     BAD_SNAP_DESTINATION = "bad_snap_destination"
     BAD_SNAP_BOTH = "bad_snap_both"
     RESTRICTED_ROAD = "restricted_road"
+    DIVERGENT_ROUTE = "divergent_route"
 
 
 @dataclass

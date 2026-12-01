@@ -5,7 +5,7 @@ from typing import List, Optional, Tuple
 import pandas as pd
 from pandas import DataFrame
 
-from traveltime_drive_time_comparisons.common import CaseCategory, Fields
+from traveltime_drive_time_comparisons.common import GOOGLE_API, CaseCategory, Fields
 
 logger = logging.getLogger(__name__)
 
@@ -130,4 +130,25 @@ def detect_restricted_roads(df: DataFrame) -> DataFrame:
             if has_restricted_road_warning(warnings_str):
                 df.at[idx, Fields.CASE_CATEGORY] = CaseCategory.RESTRICTED_ROAD
 
+    return df
+
+
+DIVERGENT_ROUTE_RATIO = 2
+
+
+def detect_divergent_routes(df: DataFrame, provider_names: List[str]) -> DataFrame:
+    """
+    Mark clean rows where a provider's route is more than DIVERGENT_ROUTE_RATIO times
+    longer or shorter than Google's, since their travel times compare different routes.
+    """
+    df = df.copy()
+    google_distance = df[Fields.DISTANCE[GOOGLE_API]]
+    divergent = pd.Series(False, index=df.index)
+    for provider in provider_names:
+        ratio = df[Fields.DISTANCE[provider]] / google_distance
+        divergent |= (ratio > DIVERGENT_ROUTE_RATIO) | (
+            ratio < 1 / DIVERGENT_ROUTE_RATIO
+        )
+    clean = df[Fields.CASE_CATEGORY] == CaseCategory.CLEAN
+    df.loc[divergent & clean, Fields.CASE_CATEGORY] = CaseCategory.DIVERGENT_ROUTE
     return df

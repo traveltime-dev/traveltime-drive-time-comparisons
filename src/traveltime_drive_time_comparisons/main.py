@@ -22,7 +22,9 @@ from traveltime_drive_time_comparisons.plot import (
     plot_relative_time_comparison,
 )
 from traveltime_drive_time_comparisons.case_analysis import (
+    DIVERGENT_ROUTE_RATIO,
     detect_bad_snapping,
+    detect_divergent_routes,
     detect_restricted_roads,
 )
 
@@ -62,6 +64,7 @@ async def run(args=None):
 
     travel_times_df = detect_bad_snapping(travel_times_df, all_provider_names)
     travel_times_df = detect_restricted_roads(travel_times_df)
+    travel_times_df = detect_divergent_routes(travel_times_df, all_provider_names)
 
     clean_travel_times_df = travel_times_df[
         travel_times_df[Fields.CASE_CATEGORY] == CaseCategory.CLEAN
@@ -85,6 +88,9 @@ async def run(args=None):
     restricted_road_rows = (
         travel_times_df[Fields.CASE_CATEGORY] == CaseCategory.RESTRICTED_ROAD
     ).sum()
+    divergent_route_rows = (
+        travel_times_df[Fields.CASE_CATEGORY] == CaseCategory.DIVERGENT_ROUTE
+    ).sum()
     missing_data_rows = clean_rows - filtered_rows
 
     if bad_snap_rows > 0:
@@ -95,6 +101,12 @@ async def run(args=None):
         pct = 100 * restricted_road_rows / all_rows
         logger.info(
             f"Excluded {restricted_road_rows} rows ({pct:.2f}%) due to restricted/private road warnings"
+        )
+    if divergent_route_rows > 0:
+        pct = 100 * divergent_route_rows / all_rows
+        logger.info(
+            f"Excluded {divergent_route_rows} rows ({pct:.2f}%) whose routes differ from Google's "
+            f"in length by more than {DIVERGENT_ROUTE_RATIO}x"
         )
     if missing_data_rows > 0:
         logger.info(

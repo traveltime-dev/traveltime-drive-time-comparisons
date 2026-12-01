@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 from traveltime_drive_time_comparisons.case_analysis import (
     detect_bad_snapping,
+    detect_divergent_routes,
     detect_restricted_roads,
     has_restricted_road_warning,
     haversine_distance,
@@ -11,6 +12,7 @@ from traveltime_drive_time_comparisons.common import (
     CaseCategory,
     Fields,
     GOOGLE_API,
+    MAPBOX_API,
     TRAVELTIME_API,
 )
 
@@ -314,3 +316,31 @@ class TestDetectRestrictedRoads:
             CaseCategory.CLEAN,
             CaseCategory.BAD_SNAP_ORIGIN,
         ]
+
+
+class TestDetectDivergentRoutes:
+    def _df(self, tt_distance, category=CaseCategory.CLEAN):
+        return pd.DataFrame(
+            {
+                Fields.CASE_CATEGORY: [category],
+                Fields.DISTANCE[GOOGLE_API]: [10_000],
+                Fields.DISTANCE[TRAVELTIME_API]: [tt_distance],
+                Fields.DISTANCE[MAPBOX_API]: [10_000],
+            }
+        )
+
+    def _category(self, df):
+        result = detect_divergent_routes(df, [GOOGLE_API, TRAVELTIME_API, MAPBOX_API])
+        return result[Fields.CASE_CATEGORY].iloc[0]
+
+    @pytest.mark.parametrize("tt_distance", [20_001, 4_999])
+    def test_marks_route_over_twice_or_under_half_googles(self, tt_distance):
+        assert self._category(self._df(tt_distance)) == CaseCategory.DIVERGENT_ROUTE
+
+    @pytest.mark.parametrize("tt_distance", [20_000, 5_000, None])
+    def test_keeps_route_within_ratio_or_without_distance(self, tt_distance):
+        assert self._category(self._df(tt_distance)) == CaseCategory.CLEAN
+
+    def test_does_not_modify_bad_snap_rows(self):
+        df = self._df(40_000, CaseCategory.BAD_SNAP_ORIGIN)
+        assert self._category(df) == CaseCategory.BAD_SNAP_ORIGIN
